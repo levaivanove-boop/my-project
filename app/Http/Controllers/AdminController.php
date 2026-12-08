@@ -2,44 +2,28 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
+use App\Models\Car;
 use App\Models\Role;
-use App\Models\Text;
 use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AdminController extends Controller
 {
     public function index(): View
     {
-        $texts = Text::with(['category', 'user'])->latest()->get();
-        $users = User::with('role')->orderBy('name')->get();
-        $categories = Category::orderBy('name')->get();
-        $roles = Role::orderBy('id')->get();
-
-        return view('admin', compact('categories', 'roles', 'texts', 'users'));
+        $users = User::with('role')->orderBy('id')->get();
+        $roles = Role::all();
+        $cars = Car::latest()->get();
+        return view('admin.index', compact('users', 'roles', 'cars'));
     }
 
-    public function updateText(Request $request, Text $text): RedirectResponse
+    public function deleteCar(Car $car): RedirectResponse
     {
-        $validated = $request->validate([
-            'heading' => ['required', 'string', 'max:255'],
-            'body' => ['required', 'string'],
-            'category_id' => ['required', 'exists:categories,id'],
-        ]);
-
-        $text->update($validated);
-
-        return redirect()->route('admin')->with('status', 'Статья обновлена.');
-    }
-
-    public function deleteText(Text $text): RedirectResponse
-    {
-        $text->delete();
-
-        return redirect()->route('admin')->with('status', 'Статья удалена.');
+        $car->delete();
+        return back()->with('success', 'Автомобиль удалён из базы.');
     }
 
     public function updateRole(Request $request, User $user): RedirectResponse
@@ -48,21 +32,17 @@ class AdminController extends Controller
             'role_id' => ['required', 'exists:roles,id'],
         ]);
 
-        $user->role()->associate(Role::findOrFail($validated['role_id']));
-        $user->save();
-
-        return redirect()->route('admin')->with('status', 'Роль изменена.');
+        $user->update(['role_id' => $validated['role_id']]);
+        return back()->with('success', 'Роль пользователя изменена.');
     }
 
-    public function updateBlock(Request $request, User $user): RedirectResponse
+    public function updateBlock(User $user): RedirectResponse
     {
-        $validated = $request->validate([
-            'is_blocked' => ['required', 'boolean'],
-        ]);
+        if ($user->id === Auth::id()) {
+            return back()->with('error', 'Нельзя заблокировать самого себя.');
+        }
 
-        $user->is_blocked = $validated['is_blocked'];
-        $user->save();
-
-        return redirect()->route('admin')->with('status', 'Статус пользователя изменен.');
+        $user->update(['is_blocked' => ! $user->is_blocked]);
+        return back()->with('success', 'Статус блокировки обновлён.');
     }
 }

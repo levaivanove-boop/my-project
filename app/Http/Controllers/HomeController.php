@@ -2,37 +2,34 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
-use App\Models\Text;
+use App\Models\Car;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $news = Text::with(['category', 'user'])
-            ->where('published', true)
-            ->latest()
-            ->get();
+        $query = Car::query()->where('is_available', true);
 
-        return view('home', compact('news'));
+        if ($request->filled('category')) {
+            $query->where('category', $request->string('category'));
+        }
+        if ($request->filled('transmission')) {
+            $query->where('transmission', $request->string('transmission'));
+        }
+        if ($request->filled('max_price')) {
+            $query->where('price_per_day', '<=', (int) $request->input('max_price'));
+        }
+
+        $cars = $query->latest()->get();
+        $categories = ['Эконом', 'Комфорт', 'Бизнес', 'Внедорожник'];
+
+        return view('cars.index', compact('cars', 'categories'));
     }
 
-    public function categories(): View
+    public function show(Car $car): View
     {
-        $categories = Category::orderBy('name')->get();
-
-        return view('categories', compact('categories'));
-    }
-
-    public function showCategory(Category $category): View
-    {
-        $news = $category->texts()
-            ->with('user')
-            ->where('published', true)
-            ->latest()
-            ->get();
-
-        return view('category', compact('category', 'news'));
+        return view('cars.show', compact('car'));
     }
 }
